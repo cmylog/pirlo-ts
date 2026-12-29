@@ -1,0 +1,46 @@
+{
+  "name": "@pirlo/backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "dev": "node --env-file-if-exists=.env --watch --import tsx src/server.ts",
+    "start": "node --env-file-if-exists=.env dist/server.js",
+    "worker": "node --env-file-if-exists=.env dist/worker.js",
+    "db:migrate": "node --env-file-if-exists=.env dist/database/migrate.js",
+    "test": "vitest run test/app.test.ts",
+    "integration": "vitest run test/integration.test.ts",
+    "db:rollback": "node --env-file-if-exists=.env dist/database/migrate.js down"
+  },
+  "dependencies": {
+    "@pirlo/openapi": "workspace:*",
+    "@pirlo/zod": "workspace:*",
+    "@pirlo/emails": "workspace:*",
+    "@clerk/express": "^1",
+    "express": "^5",
+    "cors": "^2",
+    "helmet": "^8",
+    "express-rate-limit": "^8",
+    "pino": "^10",
+    "pino-http": "^11",
+    "pg": "^8",
+    "bullmq": "^5",
+    "resend": "^6",
+    "zod": "^3.25.76",
+    "@scalar/express-api-reference": "latest",
+    "newrelic": "latest"
+  },
+  "devDependencies": {
+    "@types/express": "^5",
+    "@types/cors": "^2",
+    "@types/pg": "^8",
+    "tsx": "^4",
+    "typescript": "~5.9.3",
+    "vitest": "^4",
+    "supertest": "^7",
+    "@types/supertest": "^6",
+    "@testcontainers/postgresql": "^11",
+    "testcontainers": "^11"
+  }
+}
