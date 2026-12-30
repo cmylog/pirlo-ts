@@ -1,32 +1,65 @@
 import { it, expect } from "vitest";
-import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import { GenericContainer } from "testcontainers";
-import { Pool } from "pg";
+import { rollback, withDatabase } from "./helpers/database.js";
+import { transaction } from "../src/database/transaction.js";
+import { queries } from "../src/database/pool.js";
+import { config } from "../src/config.js";
+import { randomUUID } from "node:crypto";
+import { databaseFailure } from "../src/database/errors.js";
+import { DatabaseError } from "pg";
+import { assertTimestamps, withoutTimes } from "./helpers/assertions.js";
 import { migrate } from "../src/database/migrations.js";
 import { profileRepository } from "../src/modules/profile/repository.js";
 import { emailQueue, emailWorker } from "../src/jobs/email.js";
 import { once } from "node:events";
-it("migrates and updates a profile", async () => {
-  const pg = process.env.TEST_DATABASE_URL
-    ? undefined
-    : await new PostgreSqlContainer("postgres:16-alpine").start();
-  const db = new Pool({
-    connectionString: process.env.TEST_DATABASE_URL ?? pg!.getConnectionUri(),
-  });
-  try {
-    await migrate(db);
-    await migrate(db);
-    const save = profileRepository(db);
-    await save("user_test", "First");
-    expect(await save("user_test", "O'Brien")).toEqual({
-      userId: "user_test",
-      displayName: "O'Brien",
-    });
-  } finally {
-    await db.end();
-    await pg?.stop();
-  }
-}, 120000);
+it(
+  "migrates, binds values and isolates transactions",
+  () =>
+    withDatabase(async (db) => {
+      expect(await migrate(db)).toEqual([]);
+      const id = randomUUID();
+      await rollback(db, async (client) => {
+        const save = profileRepository(queries(client, config));
+        await save(id, "First");
+        expect(await save(id, "O'Brien")).toEqual({
+          userId: id,
+          displayName: "O'Brien",
+        });
+        const { rows } = await client.query(
+          `SELECT user_id,now()::text AS "createdAt",now()::text AS "updatedAt" FROM profiles WHERE user_id=$1`,
+          [id],
+        );
+        assertTimestamps(rows[0]);
+        expect(withoutTimes(rows[0])).toEqual({ user_id: id });
+      });
+      expect(
+        (await db.query("SELECT 1 FROM profiles WHERE user_id=$1", [id]))
+          .rowCount,
+      ).toBe(0);
+      await expect(
+        transaction(db, async (client) => {
+          await client.query("INSERT INTO profiles VALUES ($1,$2)", [
+            id,
+            "First",
+          ]);
+          throw Error("abort");
+        }),
+      ).rejects.toThrow("abort");
+      await transaction(db, (client) =>
+        client.query("INSERT INTO profiles VALUES ($1,$2)", [id, "First"]),
+      );
+      try {
+        const error = await db
+          .query("INSERT INTO profiles VALUES ($1,$2)", [id, "First"])
+          .catch((e) => e);
+        expect(error).toBeInstanceOf(DatabaseError);
+        expect(databaseFailure(error).body.code).toBe("PROFILE_ALREADY_EXISTS");
+      } finally {
+        await db.query("DELETE FROM profiles WHERE user_id=$1", [id]);
+      }
+    }),
+  120000,
+);
 it("delivers a rendered welcome job to a stub sender", async () => {
   const redis = process.env.TEST_REDIS_URL
     ? undefined

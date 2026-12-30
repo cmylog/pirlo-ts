@@ -33,7 +33,7 @@ export async function migrate(db: Pool, direction: "up" | "down" = "up") {
       const sql = await readFile(new URL(file, directory), "utf8");
       const parts = sql.split(separator);
       const statement = parts[direction === "up" ? 0 : 1]?.trim();
-      if (!statement || parts.length > 2)
+      if (!statement?.replace(/--.*$/gm, "").trim() || parts.length > 2)
         throw new Error(`Missing or invalid ${direction} SQL in ${file}`);
       await client.query(statement);
       await client.query(

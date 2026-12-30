@@ -1,11 +1,11 @@
-import type { Pool } from "pg";
+import type { queries } from "../../database/pool.js";
 
 interface ProfileRow {
   userId: string;
   displayName: string;
 }
 
-export function profileRepository(db: Pick<Pool, "query">) {
+export function profileRepository(db: ReturnType<typeof queries>) {
   return async (userId: string, displayName: string) => {
     const { rows } = await db.query<ProfileRow>(
       `INSERT INTO profiles (user_id, display_name)

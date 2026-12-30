@@ -29,7 +29,21 @@
         "RESEND_*",
         "EMAIL_FROM",
         "WEB_ORIGIN",
-        "PORT"
+        "PORT",
+        "NODE_ENV",
+        "DB_*",
+        "HTTP_*",
+        "CORS_ORIGINS",
+        "SHUTDOWN_MS",
+        "TRUST_PROXY_HOPS",
+        "RATE_LIMIT_PER_SECOND",
+        "LOG_*",
+        "SERVICE_NAME",
+        "SLOW_QUERY_MS",
+        "NEW_RELIC_*",
+        "HEALTH_*",
+        "JOB_*",
+        "JOBS_*"
       ]
     },
     "test": {
